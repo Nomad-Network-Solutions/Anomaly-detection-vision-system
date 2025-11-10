@@ -72,11 +72,12 @@ struct PoseKeyPoint {
  * @brief Structure for storing anomaly detection data
  */
 struct AnomalyData {
-    int count;              ///< Sequential count of detected anomalies
-    float confidence;       ///< Confidence score of the detection
-    string className;       ///< Name of the detected class
-    cv::Rect box;          ///< Bounding box of the detected anomaly
-    cv::Mat contours;      ///< Contour information for the detected region
+    int count;                                      ///< Sequential count of detected anomalies
+    float confidence;                               ///< Confidence score of the detection
+    string className;                               ///< Name of the detected class
+    cv::Rect box;                                  ///< Bounding box of the detected anomaly
+    std::vector<std::vector<cv::Point>> contours;  ///< Contour polygons for the detected region
+    double contourArea;                            ///< Area of the contour in pixels
 };
 
 struct ResultData {
@@ -94,6 +95,8 @@ struct OutputParams {
     cv::Rect box;                              ///< Bounding rectangle
     cv::RotatedRect rotatedBox;                ///< Oriented bounding box (OBB)
     cv::Mat boxMask;                           ///< Binary mask for the detected region
+    std::vector<std::vector<cv::Point>> contours; ///< Contours extracted from the mask
+    double contourArea = 0.0;                  ///< Area of the largest contour
     std::vector<PoseKeyPoint> keyPoints;       ///< Pose keypoints (if applicable)
 };
 
@@ -226,7 +229,7 @@ public:
     //=========================================================================
     
     /// Class names for detection (can be modified by user)
-    std::vector<std::string> _className = {"CRACK","MISSING"};
+    std::vector<std::string> _className = {"Head-Crack"};
 
 private:
     //=========================================================================

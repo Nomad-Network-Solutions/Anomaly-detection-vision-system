@@ -277,6 +277,39 @@ bool Inspector::BatchPredict(std::vector<cv::Mat>& srcImgs, std::vector<std::vec
         
         for (int i = 0; i < temp_mask_proposals.size(); ++i) {
             GetMask2(cv::Mat(temp_mask_proposals[i]).t(), mask_protos, temp_output[i], mask_params);
+            
+            // Extract contours from the binary mask
+            if (!temp_output[i].boxMask.empty()) {
+                std::vector<std::vector<cv::Point>> contours;
+                std::vector<cv::Vec4i> hierarchy;
+                
+                // Find contours in the binary mask
+                cv::findContours(temp_output[i].boxMask.clone(), contours, hierarchy, 
+                                cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+                
+                // Store contours and calculate area
+                if (!contours.empty()) {
+                    // Convert contours to absolute coordinates (add bounding box offset)
+                    for (auto& contour : contours) {
+                        for (auto& point : contour) {
+                            point.x += temp_output[i].box.x;
+                            point.y += temp_output[i].box.y;
+                        }
+                    }
+                    
+                    temp_output[i].contours = contours;
+                    
+                    // Calculate and store the area of the largest contour
+                    double maxArea = 0.0;
+                    for (const auto& contour : contours) {
+                        double area = cv::contourArea(contour);
+                        if (area > maxArea) {
+                            maxArea = area;
+                        }
+                    }
+                    temp_output[i].contourArea = maxArea;
+                }
+            }
         }
 
         output.push_back(temp_output);
@@ -315,7 +348,8 @@ ResultData Inspector::ProcessAnomalyData(
                 anomalydata.className = "UNKNOWN";
             }
             anomalydata.box = output[0].box;
-            anomalydata.contours = cv::Mat(); // Initialize with empty Mat
+            anomalydata.contours = output[0].contours;  // Copy contours from OutputParams
+            anomalydata.contourArea = output[0].contourArea;  // Copy contour area
             outputData.push_back(anomalydata);
         }
     }

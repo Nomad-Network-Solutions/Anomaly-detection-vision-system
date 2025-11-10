@@ -18,7 +18,10 @@
 //=============================================================================
 #include "utils.h"
 #include <iostream>
+#include <iomanip>
 #include <chrono>
+#include <string>
+#include <algorithm>
 
 //=============================================================================
 // Namespace Aliases
@@ -71,7 +74,7 @@ int main() {
 		// Model Initialization Phase
 		//=====================================================================
 		
-		std::string modelPath = "/home/keval/Projects/anomaly-vision/cpp/an03-seg-1024-20251004.onnx";  // ONNX model path
+		std::string modelPath = "an03-seg-1024-20251004.onnx";  // ONNX model path
 		auto start_model = std::chrono::high_resolution_clock::now();
 		
 		std::cout << "Initializing Inspector with model: " << modelPath << std::endl;
@@ -121,39 +124,114 @@ int main() {
 					continue;
 				}
 
-				cv::Mat image_copy = img.clone();
+			cv::Mat image_copy = img.clone();
 
-				// Predict
-				std::vector<OutputParams> output;
-				auto start_pred = std::chrono::high_resolution_clock::now();
-				bool res = inspector.Predict(img, output);
-				auto end_pred = std::chrono::high_resolution_clock::now();
+			// Extract filename early for logging
+			std::string filename = cv::String(image_path).substr(cv::String(image_path).find_last_of("/\\") + 1);
 
-				// Wrap single output vector in another vector for ProcessAnomalyData
+			// Predict
+			std::vector<OutputParams> output;
+			auto start_pred = std::chrono::high_resolution_clock::now();
+			bool res = inspector.Predict(img, output);
+			auto end_pred = std::chrono::high_resolution_clock::now();				// Wrap single output vector in another vector for ProcessAnomalyData
 				std::vector<std::vector<OutputParams>> batch_output = {output};
 				ResultData resultData;
 				resultData = inspector.ProcessAnomalyData(batch_output, ResultData{}, inspector._className);
-				//print the result data 
-				std::cout << "Processed Result Data: " << std::endl;
-				std::cout << "Category: " << resultData.category << std::endl;
-				std::cout << "Count: " << resultData.count << std::endl;
-				for (const auto& anomaly : resultData.anomalies) {
-					std::cout << "Anomaly Class: " << anomaly.className 
-					          << ", Confidence: " << anomaly.confidence 
-					          << ", Box: " << anomaly.box << std::endl;
+				
+				// ============================================================
+				// Print comprehensive result data
+				// ============================================================
+				std::cout << "\n" << std::string(70, '=') << std::endl;
+				std::cout << "RESULT DATA SUMMARY FOR: " << filename << std::endl;
+				std::cout << std::string(70, '=') << std::endl;
+				
+				std::cout << "Category:        " << resultData.category 
+				          << " (" << (resultData.category == "OK" ? "No defects" : "Defects detected") << ")" << std::endl;
+				std::cout << "Total Anomalies: " << resultData.count << std::endl;
+				std::cout << std::string(70, '-') << std::endl;
+				
+				if (resultData.anomalies.empty()) {
+					std::cout << "No anomalies detected - Image is OK" << std::endl;
+				} else {
+					for (size_t i = 0; i < resultData.anomalies.size(); ++i) {
+						const auto& anomaly = resultData.anomalies[i];
+						
+						std::cout << "\n[ANOMALY #" << anomaly.count << "]" << std::endl;
+						std::cout << "  Class:          " << anomaly.className << std::endl;
+						std::cout << "  Confidence:     " << std::fixed << std::setprecision(4) 
+						          << (anomaly.confidence * 100.0f) << "%" << std::endl;
+						
+						// Bounding Box Information
+						std::cout << "  Bounding Box:   [x=" << anomaly.box.x 
+						          << ", y=" << anomaly.box.y 
+						          << ", w=" << anomaly.box.width 
+						          << ", h=" << anomaly.box.height << "]" << std::endl;
+						std::cout << "  Box Area:       " << anomaly.box.area() << " pixels" << std::endl;
+						
+						// Contour Information
+						std::cout << "  Contours:       " << anomaly.contours.size() << " contour(s) detected" << std::endl;
+						std::cout << "  Total Area:     " << std::fixed << std::setprecision(2) 
+						          << anomaly.contourArea << " pixels²" << std::endl;
+						
+						// Detailed contour breakdown
+						if (!anomaly.contours.empty()) {
+							double totalPerimeter = 0.0;
+							for (size_t c = 0; c < anomaly.contours.size(); ++c) {
+								const auto& contour = anomaly.contours[c];
+								double area = cv::contourArea(contour);
+								double perimeter = cv::arcLength(contour, true);
+								totalPerimeter += perimeter;
+								
+								// Calculate shape properties
+								double compactness = (area > 0) ? (4 * CV_PI * area) / (perimeter * perimeter) : 0.0;
+								
+								// Get bounding rect for this contour
+								cv::Rect cBoundRect = cv::boundingRect(contour);
+								
+								std::cout << "    Contour[" << c << "]: " << contour.size() << " points, "
+								          << "Area=" << std::fixed << std::setprecision(2) << area << " px², "
+								          << "Perimeter=" << std::fixed << std::setprecision(2) << perimeter << " px" << std::endl;
+								std::cout << "              Compactness=" << std::fixed << std::setprecision(3) << compactness 
+								          << " (1.0=perfect circle)" << std::endl;
+								std::cout << "              BoundRect=[x=" << cBoundRect.x << ", y=" << cBoundRect.y 
+								          << ", w=" << cBoundRect.width << ", h=" << cBoundRect.height << "]" << std::endl;
+								
+								// Show first few points as sample
+								if (contour.size() > 0) {
+									std::cout << "              Points: ";
+									int pointsToShow = std::min((int)contour.size(), 5);
+									for (int p = 0; p < pointsToShow; ++p) {
+										std::cout << "(" << contour[p].x << "," << contour[p].y << ")";
+										if (p < pointsToShow - 1) std::cout << ", ";
+									}
+									if (contour.size() > 5) {
+										std::cout << " ... (+" << (contour.size() - 5) << " more)";
+									}
+									std::cout << std::endl;
+								}
+							}
+							
+							// Summary statistics
+							std::cout << "  Summary:" << std::endl;
+							std::cout << "    Total Perimeter: " << std::fixed << std::setprecision(2) 
+							          << totalPerimeter << " pixels" << std::endl;
+							std::cout << "    Area/Box Ratio:  " << std::fixed << std::setprecision(3) 
+							          << (anomaly.box.area() > 0 ? anomaly.contourArea / anomaly.box.area() : 0.0) 
+							          << " (mask fill ratio)" << std::endl;
+						}
+					}
 				}
 				
+				std::cout << std::string(70, '=') << std::endl << std::endl;
+				
 
 				
 
 
-				std::cout << "Prediction success: " << std::boolalpha << res << std::endl;
-				
-				// Generate output path for this image
-				std::string filename = cv::String(image_path).substr(cv::String(image_path).find_last_of("/\\") + 1);
-				std::string output_path = output_folder + "/" + filename;
-				
-				if (DEBUG_LOCALLY)
+			std::cout << "Prediction success: " << std::boolalpha << res << std::endl;
+			
+			// Generate output path for this image
+			std::string output_path = output_folder + "/" + filename;				if (DEBUG_LOCALLY)
 				{
 					// Draw predictions
 					std::cout << "Starting drawing predictions..." << std::endl;
