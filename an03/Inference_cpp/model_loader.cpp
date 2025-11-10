@@ -112,6 +112,21 @@ bool Inspector::ReadModel(const std::string& modelPath, bool isCuda, int cudaID,
         _inputNodeDataType = input_tensor_info.GetElementType();
         _inputTensorShape = input_tensor_info.GetShape();
 
+        // Extract network dimensions from model input shape
+        // Input shape is typically [batch, channels, height, width]
+        if (_inputTensorShape.size() >= 4) {
+            // If dimensions are not dynamic (-1), use them from the model
+            if (_inputTensorShape[2] > 0 && _inputTensorShape[3] > 0) {
+                _netHeight = static_cast<int>(_inputTensorShape[2]);
+                _netWidth = static_cast<int>(_inputTensorShape[3]);
+                std::cout << "Extracted model input size from ONNX: " 
+                          << _netWidth << "x" << _netHeight << std::endl;
+            } else {
+                std::cout << "Model has dynamic input dimensions. Using default: " 
+                          << _netWidth << "x" << _netHeight << std::endl;
+            }
+        }
+
         if (_inputTensorShape[0] == -1) {
             _isDynamicShape = true;
             _inputTensorShape[0] = _batchSize;

@@ -104,8 +104,8 @@ struct OutputParams {
  * @brief Structure for mask processing parameters
  */
 struct MaskParams {
-    int netWidth = 1024;                        ///< Network input width
-    int netHeight = 1024;                       ///< Network input height
+    int netWidth = 0;                          ///< Network input width (set dynamically)
+    int netHeight = 0;                         ///< Network input height (set dynamically)
     float maskThreshold = 0.5;                 ///< Threshold for mask binarization
     cv::Size srcImgShape;                      ///< Source image dimensions
     cv::Vec4d params;                          ///< Transformation parameters
@@ -269,13 +269,13 @@ private:
     // Network Configuration Parameters
     //=========================================================================
     
-    const int _netWidth = 1024;              ///< Network input width
-    const int _netHeight = 1024;             ///< Network input height
-    int _batchSize = 1;                     ///< Batch size for inference
-    bool _isDynamicShape = false;           ///< Dynamic shape support flag
-    float _classThreshold = 0.2;           ///< Classification threshold
-    float _nmsThreshold = 0.45;             ///< Non-maximum suppression threshold
-    float _maskThreshold = 0.5;             ///< Mask threshold for segmentation
+    int _netWidth = 1024;                       ///< Network input width (dynamic, read from model)
+    int _netHeight = 1024;                      ///< Network input height (dynamic, read from model)
+    int _batchSize = 1;                         ///< Batch size for inference
+    bool _isDynamicShape = false;               ///< Dynamic shape support flag
+    float _classThreshold = 0.2;                ///< Classification threshold
+    float _nmsThreshold = 0.45;                 ///< Non-maximum suppression threshold
+    float _maskThreshold = 0.5;                 ///< Mask threshold for segmentation
 
     //=========================================================================
     // Private Helper Functions
